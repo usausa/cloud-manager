@@ -48,7 +48,7 @@
                         break;
                     case JobOperation.CloudFrontInvalidate:
                         <MudTextField @bind-Value="Form.DistributionId" For="@(() => Form.DistributionId)" Validation="@Validator.ValidateValue" Label="ディストリビューション ID" Immediate="true" />
-                        <MudTextField @bind-Value="Form.Paths" For="@(() => Form.Paths)" Validation="@Validator.ValidateValue" Label="パス (例: /*)" Immediate="true" />
+                        <MudTextField @bind-Value="Form.Paths" For="@(() => Form.Paths)" Validation="@Validator.ValidateValue" Label="パス (例: /*)" Lines="3" Immediate="true" />
                         break;
                 }
 

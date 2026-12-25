@@ -117,13 +117,13 @@ public sealed class JobExecutionService
             {
                 var p = (LambdaInvokeParameters)job.Parameters;
                 var result = await new LambdaService(factory).InvokeAsync(p.FunctionName, p.Payload, p.InvocationType, cancellationToken);
-                return $"Invoked: {p.FunctionName} status={result.StatusCode}";
+                return GetLambdaInvocationMessage(p.FunctionName, result);
             }
 
             case JobOperation.CloudFrontInvalidate:
             {
                 var p = (CloudFrontInvalidateParameters)job.Parameters;
-                await new CloudFrontService(factory).InvalidateCacheAsync(p.DistributionId, [p.Paths], cancellationToken);
+                await new CloudFrontService(factory).InvalidateCacheAsync(p.DistributionId, GetInvalidationPaths(p.Paths), cancellationToken);
                 return $"Invalidated: {p.DistributionId} paths={p.Paths}";
             }
 
@@ -131,6 +131,18 @@ public sealed class JobExecutionService
                 throw new InvalidOperationException($"Unsupported operation. operation=[{job.Operation}]");
         }
     }
+
+    internal static string GetLambdaInvocationMessage(string functionName, CloudManager.Models.Aws.Lambda.LambdaInvokeResult result)
+    {
+        if (!String.IsNullOrEmpty(result.FunctionError))
+        {
+            throw new InvalidOperationException($"Lambda invocation failed: {result.FunctionError}. {result.Payload}");
+        }
+        return $"Invoked: {functionName} status={result.StatusCode}";
+    }
+
+    internal static string[] GetInvalidationPaths(string paths) =>
+        paths.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     // Progress is not used for job execution
     private sealed class NullProgress : IProgress<ProgressUpdate>
