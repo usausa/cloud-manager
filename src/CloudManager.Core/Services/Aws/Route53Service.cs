@@ -8,21 +8,16 @@ using CloudManager.Models.Aws.Route53;
 
 public sealed class Route53Service
 {
-    private readonly Func<IAmazonRoute53> createClient;
+    private readonly AwsClientFactory factory;
 
     public Route53Service(AwsClientFactory factory)
     {
-        createClient = factory.CreateRoute53Client;
-    }
-
-    internal Route53Service(Func<IAmazonRoute53> createClient)
-    {
-        this.createClient = createClient;
+        this.factory = factory;
     }
 
     public async ValueTask<List<HostedZoneInfo>> ListHostedZonesAsync(CancellationToken cancellationToken = default)
     {
-        using var client = createClient();
+        using var client = factory.CreateRoute53Client();
         var results = new List<HostedZoneInfo>();
         string? marker = null;
         do
@@ -46,11 +41,10 @@ public sealed class Route53Service
 
     public async ValueTask<List<RecordSetInfo>> ListRecordSetsAsync(string hostedZoneId, CancellationToken cancellationToken = default)
     {
-        using var client = createClient();
+        using var client = factory.CreateRoute53Client();
         var results = new List<RecordSetInfo>();
         string? startRecordName = null;
         string? startRecordType = null;
-        string? startRecordIdentifier = null;
         bool isTruncated;
         do
         {
@@ -59,7 +53,6 @@ public sealed class Route53Service
             {
                 request.StartRecordName = startRecordName;
                 request.StartRecordType = startRecordType;
-                request.StartRecordIdentifier = startRecordIdentifier;
             }
             var response = await client.ListResourceRecordSetsAsync(request, cancellationToken);
             foreach (var r in response.ResourceRecordSets ?? [])
@@ -78,7 +71,6 @@ public sealed class Route53Service
             isTruncated = response.IsTruncated.GetValueOrDefault();
             startRecordName = response.NextRecordName;
             startRecordType = response.NextRecordType?.Value;
-            startRecordIdentifier = response.NextRecordIdentifier;
         }
         while (isTruncated);
         return results;
@@ -92,7 +84,7 @@ public sealed class Route53Service
         IEnumerable<string> values,
         CancellationToken cancellationToken = default)
     {
-        using var client = createClient();
+        using var client = factory.CreateRoute53Client();
         await client.ChangeResourceRecordSetsAsync(
             new ChangeResourceRecordSetsRequest
             {
@@ -126,7 +118,7 @@ public sealed class Route53Service
         IEnumerable<string> values,
         CancellationToken cancellationToken = default)
     {
-        using var client = createClient();
+        using var client = factory.CreateRoute53Client();
         await client.ChangeResourceRecordSetsAsync(
             new ChangeResourceRecordSetsRequest
             {
