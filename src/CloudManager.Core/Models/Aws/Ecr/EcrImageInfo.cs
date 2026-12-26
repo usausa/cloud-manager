@@ -4,4 +4,7 @@ public sealed record EcrImageInfo(
     string? Tag,
     string Digest,
     DateTime? PushedAt,
-    long SizeBytes);
+    long SizeBytes)
+{
+    public IReadOnlyList<string> Tags { get; init; } = [];
+}

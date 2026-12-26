@@ -28,13 +28,19 @@ public sealed partial class EcrImagesPage
             lifecyclePolicy = await Service.GetLifecyclePolicyAsync(Repository, CancellationToken);
         });
 
+    internal static string GetDeleteMessage(EcrImageInfo image)
+    {
+        var name = image.Tags.Count > 0 ? String.Join(", ", image.Tags) : image.Tag ?? image.Digest;
+        return $"イメージ「{name}」を削除します。";
+    }
+
     private async Task DeleteAsync(EcrImageInfo image)
     {
         var shortDigest = image.Digest.Length > 19 ? image.Digest[^7..] : image.Digest;
         var dialogParams = new DialogParameters<ConfirmDialog>
         {
             { x => x.Title, "イメージ削除確認" },
-            { x => x.Message, $"イメージ「{image.Tag ?? image.Digest}」を削除します。" },
+            { x => x.Message, GetDeleteMessage(image) },
             { x => x.RequireConfirmText, shortDigest }
         };
         var dialog = await DialogService.ShowAsync<ConfirmDialog>("削除確認", dialogParams);

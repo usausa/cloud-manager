@@ -52,12 +52,7 @@ public sealed class EcrService
             var response = await client.DescribeImagesAsync(request, cancellationToken);
             foreach (var img in response.ImageDetails ?? [])
             {
-                var tag = img.ImageTags?.Count > 0 ? img.ImageTags[0] : null;
-                results.Add(new EcrImageInfo(
-                    tag,
-                    img.ImageDigest ?? string.Empty,
-                    img.ImagePushedAt,
-                    img.ImageSizeInBytes.GetValueOrDefault()));
+                results.Add(ToImageInfo(img));
             }
             nextToken = response.NextToken;
         }
@@ -65,16 +60,34 @@ public sealed class EcrService
         return results;
     }
 
+    internal static EcrImageInfo ToImageInfo(ImageDetail image) =>
+        new(image.ImageTags?.FirstOrDefault(), image.ImageDigest ?? string.Empty, image.ImagePushedAt, image.ImageSizeInBytes.GetValueOrDefault())
+        {
+            Tags = image.ImageTags?.ToArray() ?? []
+        };
+
+    internal static void ValidateDeleteResponse(BatchDeleteImageResponse response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        if (response.Failures is { Count: > 0 })
+        {
+            var details = String.Join("; ", response.Failures.Select(static failure =>
+                $"{failure.FailureCode}: {failure.FailureReason} ({failure.ImageId?.ImageDigest ?? failure.ImageId?.ImageTag})"));
+            throw new InvalidOperationException($"ECR image deletion failed: {details}");
+        }
+    }
+
     public async ValueTask DeleteImageAsync(string repository, string imageDigest, CancellationToken cancellationToken = default)
     {
         using var client = factory.CreateEcrClient();
-        await client.BatchDeleteImageAsync(
+        var response = await client.BatchDeleteImageAsync(
             new BatchDeleteImageRequest
             {
                 RepositoryName = repository,
                 ImageIds = [new ImageIdentifier { ImageDigest = imageDigest }]
             },
             cancellationToken);
+        ValidateDeleteResponse(response);
     }
 
     public async ValueTask<string?> GetLifecyclePolicyAsync(string repository, CancellationToken cancellationToken = default)
