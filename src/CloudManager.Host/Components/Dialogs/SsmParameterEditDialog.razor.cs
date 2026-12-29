@@ -36,7 +36,7 @@ public sealed partial class SsmParameterEditDialog
         type = InitialType ?? "String";
     }
 
-    private void Submit() => MudDialog.Close(DialogResult.Ok(new SsmParameterEditParams(name, value, type, overwrite)));
+    private void Submit() => MudDialog.Close(DialogResult.Ok(new SsmParameterEditParams(name, value, type, IsEdit && overwrite)));
 
     private void Cancel() => MudDialog.Cancel();
 }
