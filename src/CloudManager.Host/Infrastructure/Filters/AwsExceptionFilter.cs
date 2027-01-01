@@ -2,6 +2,8 @@ namespace CloudManager.Host.Infrastructure.Filters;
 
 using Amazon.Runtime;
 
+using CloudManager.Infrastructure.Aws;
+
 // Converts AWS call failures to ProblemDetails
 public sealed class AwsExceptionFilter : IEndpointFilter
 {
@@ -18,7 +20,11 @@ public sealed class AwsExceptionFilter : IEndpointFilter
                 statusCode: (statusCode >= 400) && (statusCode <= 599) ? statusCode : StatusCodes.Status502BadGateway,
                 title: $"[{ex.ErrorCode}] {ex.Message}");
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is AmazonClientException or HttpRequestException)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status502BadGateway, title: ex.Message);
+        }
+        catch (AwsProfileResolutionException ex)
         {
             // Unresolved profile or region
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: ex.Message);

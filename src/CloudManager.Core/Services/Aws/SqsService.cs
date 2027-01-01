@@ -86,7 +86,8 @@ public sealed class SqsService
                 QueueUrl = queueUrl.AbsoluteUri,
                 MaxNumberOfMessages = Math.Min(maxMessages, 10),
                 MessageSystemAttributeNames = ["ApproximateFirstReceiveTimestamp"],
-                WaitTimeSeconds = 0
+                WaitTimeSeconds = 0,
+                VisibilityTimeout = 0
             },
             cancellationToken);
 

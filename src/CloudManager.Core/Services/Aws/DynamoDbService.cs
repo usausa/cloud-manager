@@ -121,7 +121,7 @@ public sealed class DynamoDbService
             cancellationToken);
     }
 
-    private static string AttributeValueToString(AttributeValue v)
+    internal static string AttributeValueToString(AttributeValue v)
     {
         if (v.S is not null)
         {
@@ -133,9 +133,9 @@ public sealed class DynamoDbService
             return v.N;
         }
 
-        if (v.BOOL.GetValueOrDefault())
+        if (v.BOOL is not null)
         {
-            return "true";
+            return v.BOOL.Value ? "true" : "false";
         }
 
         if (v.NULL.GetValueOrDefault())
@@ -153,12 +153,12 @@ public sealed class DynamoDbService
             return $"[{String.Join(", ", v.NS)}]";
         }
 
-        if (v.L?.Count > 0)
+        if (v.IsLSet)
         {
             return $"(list:{v.L.Count})";
         }
 
-        if (v.M?.Count > 0)
+        if (v.IsMSet)
         {
             return $"(map:{v.M.Count})";
         }

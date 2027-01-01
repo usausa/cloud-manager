@@ -33,8 +33,8 @@ else
                 else
                 {
                     <MudText Typo="Typo.subtitle2">EC2 稼働中</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Success">@ec2Running</MudText>
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">停止中: @ec2Stopped</MudText>
+                    <MudText Typo="Typo.h4" Color="@(ec2Running is null ? Color.Default : Color.Success)">@(ec2Running?.ToString(CultureInfo.InvariantCulture) ?? "取得失敗")</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">停止中: @(ec2Stopped?.ToString(CultureInfo.InvariantCulture) ?? "取得失敗")</MudText>
                 }
             </MudPaper>
         </MudItem>
@@ -47,8 +47,8 @@ else
                 else
                 {
                     <MudText Typo="Typo.subtitle2">ECS 稼働タスク</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Primary">@ecsRunningTasks</MudText>
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">クラスター: @ecsClusters</MudText>
+                    <MudText Typo="Typo.h4" Color="@(ecsRunningTasks is null ? Color.Default : Color.Primary)">@(ecsRunningTasks?.ToString(CultureInfo.InvariantCulture) ?? "取得失敗")</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">クラスター: @(ecsClusters?.ToString(CultureInfo.InvariantCulture) ?? "取得失敗")</MudText>
                 }
             </MudPaper>
         </MudItem>
@@ -61,8 +61,8 @@ else
                 else
                 {
                     <MudText Typo="Typo.subtitle2">RDS 稼働中</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Success">@rdsAvailable</MudText>
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">停止中: @rdsStopped</MudText>
+                    <MudText Typo="Typo.h4" Color="@(rdsAvailable is null ? Color.Default : Color.Success)">@(rdsAvailable?.ToString(CultureInfo.InvariantCulture) ?? "取得失敗")</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">停止中: @(rdsStopped?.ToString(CultureInfo.InvariantCulture) ?? "取得失敗")</MudText>
                 }
             </MudPaper>
         </MudItem>
@@ -75,7 +75,7 @@ else
                 else
                 {
                     <MudText Typo="Typo.subtitle2">CloudWatch アラーム</MudText>
-                    <MudText Typo="Typo.h4" Color="@(alarmCount > 0 ? Color.Error : Color.Default)">@alarmCount</MudText>
+                    <MudText Typo="Typo.h4" Color="@(alarmCount > 0 ? Color.Error : Color.Default)">@(alarmCount?.ToString(CultureInfo.InvariantCulture) ?? "取得失敗")</MudText>
                     <MudText Typo="Typo.body2" Color="Color.Secondary">ALARM 状態</MudText>
                 }
             </MudPaper>

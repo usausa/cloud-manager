@@ -30,7 +30,13 @@
     <MudItem xs="12" md="6">
         <MudPaper Class="pa-3">
             <MudText Typo="Typo.subtitle1" Class="mb-2">RDS 見積もり</MudText>
-            <MudTextField @bind-Value="rdsEngine" Label="エンジン (aurora-postgresql 等)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
+            <MudSelect T="string" @bind-Value="rdsEngine" Label="エンジン" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2">
+                <MudSelectItem Value='@("postgres")'>PostgreSQL</MudSelectItem>
+                <MudSelectItem Value='@("mysql")'>MySQL</MudSelectItem>
+                <MudSelectItem Value='@("mariadb")'>MariaDB</MudSelectItem>
+                <MudSelectItem Value='@("aurora-postgresql")'>Aurora PostgreSQL</MudSelectItem>
+                <MudSelectItem Value='@("aurora-mysql")'>Aurora MySQL</MudSelectItem>
+            </MudSelect>
             <MudTextField @bind-Value="rdsInstanceClass" Label="インスタンスクラス (db.t3.medium 等)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
             <MudTextField @bind-Value="rdsRegion" Label="リージョン" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
             <MudNumericField @bind-Value="rdsHours" Label="時間数" Variant="Variant.Outlined" Margin="Margin.Dense" Min="1" Class="mb-2" />

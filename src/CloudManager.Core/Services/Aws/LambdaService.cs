@@ -88,19 +88,6 @@ public sealed class LambdaService
             .ToList() ?? [];
     }
 
-    // Updates environment variables, merging with existing ones
-    public async ValueTask UpdateEnvironmentVariablesAsync(string functionName, Dictionary<string, string> variables, CancellationToken cancellationToken = default)
-    {
-        using var lambda = factory.CreateLambdaClient();
-        await lambda.UpdateFunctionConfigurationAsync(
-            new UpdateFunctionConfigurationRequest
-            {
-                FunctionName = functionName,
-                Environment = new Environment { Variables = variables }
-            },
-            cancellationToken);
-    }
-
     // Lists aliases
     public async ValueTask<List<LambdaAliasInfo>> ListAliasesAsync(string functionName, CancellationToken cancellationToken = default)
     {

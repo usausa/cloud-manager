@@ -69,19 +69,19 @@ public sealed partial class Home
         ])
     ];
 
-    private int ec2Running;
+    private int? ec2Running;
 
-    private int ec2Stopped;
+    private int? ec2Stopped;
 
-    private int rdsAvailable;
+    private int? rdsAvailable;
 
-    private int rdsStopped;
+    private int? rdsStopped;
 
-    private int alarmCount;
+    private int? alarmCount;
 
-    private int ecsClusters;
+    private int? ecsClusters;
 
-    private int ecsRunningTasks;
+    private int? ecsRunningTasks;
 
     [Inject]
     public required AwsSession Session { get; set; }
@@ -101,27 +101,43 @@ public sealed partial class Home
     protected override Task OnInitializedAsync() =>
         Session.IsProfileAvailable ? LoadAsync(LoadSummaryAsync) : Task.CompletedTask;
 
-    private async Task LoadSummaryAsync()
+    private Task LoadSummaryAsync() =>
+        Task.WhenAll(
+            LoadSummaryCardAsync("EC2", async () =>
+            {
+                var instances = await Ec2Service.ListInstancesAsync(null, null, CancellationToken);
+                ec2Running = instances.Count(static x => x.State == "running");
+                ec2Stopped = instances.Count(static x => x.State == "stopped");
+            }),
+            LoadSummaryCardAsync("RDS", async () =>
+            {
+                var databases = await RdsService.ListInstancesAsync(null, CancellationToken);
+                rdsAvailable = databases.Count(static x => x.Status == "available");
+                rdsStopped = databases.Count(static x => x.Status == "stopped");
+            }),
+            LoadSummaryCardAsync("CloudWatch", async () =>
+            {
+                var alarms = await CloudWatchService.ListAlarmsAsync(CancellationToken);
+                alarmCount = alarms.Count(static x => x.StateValue == "ALARM");
+            }),
+            LoadSummaryCardAsync("ECS", async () =>
+            {
+                var clusters = await EcsService.ListClustersAsync(CancellationToken);
+                ecsClusters = clusters.Count;
+                ecsRunningTasks = clusters.Sum(static x => x.RunningTasksCount);
+            }));
+
+    private async Task LoadSummaryCardAsync(string service, Func<Task> load)
     {
-        var ec2Task = Ec2Service.ListInstancesAsync(null, null, CancellationToken).AsTask();
-        var rdsTask = RdsService.ListInstancesAsync(null, CancellationToken).AsTask();
-        var alarmTask = CloudWatchService.ListAlarmsAsync().AsTask();
-        var ecsTask = EcsService.ListClustersAsync(CancellationToken).AsTask();
-        await Task.WhenAll(ec2Task, rdsTask, alarmTask, ecsTask);
-
-        var instances = await ec2Task;
-        ec2Running = instances.Count(static x => x.State == "running");
-        ec2Stopped = instances.Count(static x => x.State == "stopped");
-
-        var databases = await rdsTask;
-        rdsAvailable = databases.Count(static x => x.Status == "available");
-        rdsStopped = databases.Count(static x => x.Status == "stopped");
-
-        alarmCount = (await alarmTask).Count(static x => x.StateValue == "ALARM");
-
-        var clusters = await ecsTask;
-        ecsClusters = clusters.Count;
-        ecsRunningTasks = clusters.Sum(static x => x.RunningTasksCount);
+        try
+        {
+            await load();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var message = $"{service}: 取得失敗 ({FormatError(ex)})";
+            ErrorMessage = String.IsNullOrEmpty(ErrorMessage) ? message : ErrorMessage + Environment.NewLine + message;
+        }
     }
 
     private sealed record ServiceCategory(string Name, ServiceItem[] Items);

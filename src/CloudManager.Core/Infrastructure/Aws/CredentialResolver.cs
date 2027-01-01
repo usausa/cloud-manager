@@ -14,7 +14,7 @@ public static class CredentialResolver
 
         if (!chain.TryGetAWSCredentials(name, out var credentials))
         {
-            throw new InvalidOperationException($"AWS profile '{name}' not found in ~/.aws/credentials or ~/.aws/config.");
+            throw new AwsProfileResolutionException($"AWS profile '{name}' not found in ~/.aws/credentials or ~/.aws/config.");
         }
 
         RegionEndpoint region;
@@ -26,7 +26,7 @@ public static class CredentialResolver
         {
             if (!chain.TryGetProfile(name, out var profile) || profile.Region is null)
             {
-                throw new InvalidOperationException($"Region not specified. Select a region or set region in ~/.aws/config for profile '{name}'.");
+                throw new AwsProfileResolutionException($"Region not specified. Select a region or set region in ~/.aws/config for profile '{name}'.");
             }
 
             region = profile.Region;

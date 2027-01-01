@@ -164,79 +164,32 @@ public sealed class S3Service
             cancellationToken);
     }
 
-    // Deletes multiple objects at once
-    public async ValueTask DeleteObjectsAsync(string bucketName, IEnumerable<string> keys, CancellationToken cancellationToken = default)
-    {
-        using var s3 = factory.CreateS3Client();
-        var batch = keys.ToList();
-        for (var i = 0; i < batch.Count; i += 1000)
-        {
-            var chunk = batch.Skip(i).Take(1000).Select(k => new KeyVersion { Key = k }).ToList();
-            await s3.DeleteObjectsAsync(
-                new DeleteObjectsRequest
-                {
-                    BucketName = bucketName,
-                    Objects = chunk
-                },
-                cancellationToken);
-        }
-    }
-
-    // Deletes all objects under a prefix, reporting progress
-    public async ValueTask DeleteObjectsByPrefixAsync(string bucketName, string prefix, IProgress<ProgressUpdate>? progress, CancellationToken cancellationToken = default)
-    {
-        using var s3 = factory.CreateS3Client();
-        string? continuationToken = null;
-        long deleted = 0;
-        do
-        {
-            var listResponse = await s3.ListObjectsV2Async(
-                new ListObjectsV2Request
-                {
-                    BucketName = bucketName,
-                    Prefix = prefix,
-                    ContinuationToken = continuationToken
-                },
-                cancellationToken);
-
-            if ((listResponse.S3Objects?.Count ?? 0) == 0)
-            {
-                break;
-            }
-
-            var chunk = (listResponse.S3Objects ?? []).Select(o => new KeyVersion { Key = o.Key }).ToList();
-            await s3.DeleteObjectsAsync(
-                new DeleteObjectsRequest
-                {
-                    BucketName = bucketName,
-                    Objects = chunk
-                },
-                cancellationToken);
-
-            deleted += chunk.Count;
-            progress?.Report(new ProgressUpdate(0, $"{deleted} 件削除済み"));
-            continuationToken = listResponse.IsTruncated.GetValueOrDefault() ? listResponse.NextContinuationToken : null;
-        }
-        while (continuationToken is not null);
-    }
-
     // Checks the public access settings of a bucket
     public async ValueTask<S3PublicAccessReport> GetBucketPublicAccessAsync(string bucketName, CancellationToken cancellationToken = default)
     {
         using var s3 = factory.CreateS3Client();
 
-        var pubAccess = await s3.GetPublicAccessBlockAsync(new GetPublicAccessBlockRequest { BucketName = bucketName }, cancellationToken);
-        var cfg = pubAccess.PublicAccessBlockConfiguration;
+        PublicAccessBlockConfiguration cfg;
+        try
+        {
+            var pubAccess = await s3.GetPublicAccessBlockAsync(new GetPublicAccessBlockRequest { BucketName = bucketName }, cancellationToken);
+            cfg = pubAccess.PublicAccessBlockConfiguration ?? new PublicAccessBlockConfiguration();
+        }
+        catch (AmazonS3Exception ex) when (ex.ErrorCode == "NoSuchPublicAccessBlockConfiguration")
+        {
+            cfg = new PublicAccessBlockConfiguration();
+        }
 
-        bool? isPolicyPublic = null;
+        bool? isPolicyPublic;
         try
         {
             var policyStatus = await s3.GetBucketPolicyStatusAsync(new GetBucketPolicyStatusRequest { BucketName = bucketName }, cancellationToken);
             isPolicyPublic = policyStatus.PolicyStatus?.IsPublic;
         }
-        catch (AmazonS3Exception)
+        catch (AmazonS3Exception ex) when (ex.ErrorCode == "NoSuchBucketPolicy")
         {
             // No bucket policy
+            isPolicyPublic = false;
         }
 
         var blockAll = cfg.BlockPublicAcls.GetValueOrDefault()

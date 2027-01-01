@@ -37,13 +37,11 @@ public sealed class CostService
         return new CostEstimateResult("EC2", $"{instanceType} Linux OnDemand ({region})", hourlyUsd, monthlyUsd, hours);
     }
 
-    // Gets the RDS PostgreSQL on-demand hourly price and calculates the monthly cost
+    // Gets the RDS on-demand hourly price and calculates the monthly cost
     public async ValueTask<CostEstimateResult> EstimateRdsAsync(string engine, string instanceClass, string region, int hours, CancellationToken cancellationToken = default)
     {
+        var databaseEngine = GetDatabaseEngine(engine);
         using var pricing = factory.CreatePricingClient();
-        var databaseEngine = engine.Equals("aurora", StringComparison.OrdinalIgnoreCase) || engine.Equals("aurora-postgresql", StringComparison.OrdinalIgnoreCase)
-            ? "Aurora PostgreSQL"
-            : "PostgreSQL";
 
         var filters = new List<Filter>
         {
@@ -58,6 +56,16 @@ public sealed class CostService
 
         return new CostEstimateResult("RDS", $"{instanceClass} {databaseEngine} OnDemand ({region})", hourlyUsd, monthlyUsd, hours);
     }
+
+    internal static string GetDatabaseEngine(string engine) => engine.ToUpperInvariant() switch
+    {
+        "POSTGRES" or "POSTGRESQL" => "PostgreSQL",
+        "MYSQL" => "MySQL",
+        "MARIADB" => "MariaDB",
+        "AURORA" or "AURORA-POSTGRESQL" => "Aurora PostgreSQL",
+        "AURORA-MYSQL" => "Aurora MySQL",
+        _ => throw new ArgumentException("Unsupported RDS engine.", nameof(engine))
+    };
 
     private static async ValueTask<decimal> GetOnDemandPriceAsync(AmazonPricingClient pricing, string serviceCode, List<Filter> filters, CancellationToken cancellationToken)
     {

@@ -4,7 +4,7 @@
     </TitleContent>
     <DialogContent>
         <MudTextField @bind-Value="command" Label="コマンド" Lines="4" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
-        <MudNumericField @bind-Value="timeoutSeconds" Label="タイムアウト (秒)" Variant="Variant.Outlined" Margin="Margin.Dense" Min="10" Max="3600" />
+        <MudNumericField @bind-Value="timeoutSeconds" Label="実行タイムアウト (秒)" Variant="Variant.Outlined" Margin="Margin.Dense" Min="30" Max="3600" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">キャンセル</MudButton>

@@ -68,7 +68,6 @@ public sealed class EcrService
 
     internal static void ValidateDeleteResponse(BatchDeleteImageResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         if (response.Failures is { Count: > 0 })
         {
             var details = String.Join("; ", response.Failures.Select(static failure =>

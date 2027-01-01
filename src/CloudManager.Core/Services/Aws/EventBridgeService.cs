@@ -66,30 +66,4 @@ public sealed class EventBridgeService
         using var client = factory.CreateEventBridgeClient();
         await client.DisableRuleAsync(new DisableRuleRequest { Name = ruleName, EventBusName = busName }, cancellationToken);
     }
-
-    public async ValueTask<string> PutEventAsync(
-        string source,
-        string detailType,
-        string detail,
-        string? busName = null,
-        CancellationToken cancellationToken = default)
-    {
-        using var client = factory.CreateEventBridgeClient();
-        var response = await client.PutEventsAsync(
-            new PutEventsRequest
-            {
-                Entries =
-                [
-                    new PutEventsRequestEntry
-                    {
-                        Source = source,
-                        DetailType = detailType,
-                        Detail = detail,
-                        EventBusName = busName
-                    }
-                ]
-            },
-            cancellationToken);
-        return response.Entries?.FirstOrDefault()?.EventId ?? string.Empty;
-    }
 }

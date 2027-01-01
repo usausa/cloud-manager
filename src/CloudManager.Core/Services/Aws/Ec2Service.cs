@@ -105,7 +105,7 @@ public sealed class Ec2Service
     }
 
     // Reboots instances
-    public async ValueTask RebootInstancesAsync(string[] ids, CancellationToken cancellationToken = default)
+    public async ValueTask RebootInstancesAsync(IEnumerable<string> ids, CancellationToken cancellationToken = default)
     {
         using var ec2 = factory.CreateEc2Client();
         await ec2.RebootInstancesAsync(
@@ -140,14 +140,16 @@ public sealed class Ec2Service
                 DocumentName = "AWS-RunShellScript",
                 Parameters = new Dictionary<string, List<string>>
                 {
-                    ["commands"] = [command]
+                    ["commands"] = [command],
+                    ["executionTimeout"] = [timeoutSeconds.ToString(CultureInfo.InvariantCulture)]
                 },
                 TimeoutSeconds = timeoutSeconds
             },
             cancellationToken);
 
         var commandId = sendResponse.Command.CommandId;
-        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        var startedAt = DateTime.UtcNow;
+        var deadline = startedAt.AddSeconds((timeoutSeconds * 2) + 60);
         var pollInterval = TimeSpan.FromSeconds(5);
 
         while (DateTime.UtcNow < deadline)
@@ -155,21 +157,29 @@ public sealed class Ec2Service
             cancellationToken.ThrowIfCancellationRequested();
             await Task.Delay(pollInterval, cancellationToken);
 
-            var invocation = await ssm.GetCommandInvocationAsync(
-                new GetCommandInvocationRequest
-                {
-                    CommandId = commandId,
-                    InstanceId = instanceId
-                },
-                cancellationToken);
+            GetCommandInvocationResponse invocation;
+            try
+            {
+                invocation = await ssm.GetCommandInvocationAsync(
+                    new GetCommandInvocationRequest
+                    {
+                        CommandId = commandId,
+                        InstanceId = instanceId
+                    },
+                    cancellationToken);
+            }
+            catch (InvocationDoesNotExistException)
+            {
+                continue;
+            }
 
-            var elapsed = (DateTime.UtcNow - (deadline - TimeSpan.FromSeconds(timeoutSeconds))).TotalSeconds;
+            var elapsed = (DateTime.UtcNow - startedAt).TotalSeconds;
             progress.Report(new ProgressUpdate(Math.Min(elapsed / timeoutSeconds, 0.99), $"[{invocation.Status.Value}]"));
 
-            if (invocation.Status == CommandInvocationStatus.Success ||
-                invocation.Status == CommandInvocationStatus.Failed ||
-                invocation.Status == CommandInvocationStatus.Cancelled ||
-                invocation.Status == CommandInvocationStatus.TimedOut)
+            if ((invocation.Status == CommandInvocationStatus.Success) ||
+                (invocation.Status == CommandInvocationStatus.Failed) ||
+                (invocation.Status == CommandInvocationStatus.Cancelled) ||
+                (invocation.Status == CommandInvocationStatus.TimedOut))
             {
                 return new SsmRunResult(
                     invocation.Status.Value,
@@ -178,7 +188,7 @@ public sealed class Ec2Service
             }
         }
 
-        throw new TimeoutException($"SSM command did not complete within {timeoutSeconds} seconds.");
+        throw new TimeoutException($"SSM command did not complete within {(timeoutSeconds * 2) + 60} seconds.");
     }
 
     private static async ValueTask WaitForStateAsync(AmazonEC2Client ec2, string[] ids, string targetState, int timeoutSeconds, IProgress<ProgressUpdate> progress, CancellationToken cancellationToken)

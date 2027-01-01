@@ -2,7 +2,7 @@ namespace CloudManager.Services;
 
 using CloudManager.Models.Aws.Lambda;
 
-public sealed class AwsReviewTests
+public sealed class JobExecutionServiceTests
 {
     [Fact]
     public void FailedLambdaInvocationThrowsWithPayload()

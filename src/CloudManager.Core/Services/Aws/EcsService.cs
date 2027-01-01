@@ -1,6 +1,5 @@
 namespace CloudManager.Services.Aws;
 
-using Amazon.ECS;
 using Amazon.ECS.Model;
 
 using CloudManager.Infrastructure.Aws;
@@ -37,17 +36,21 @@ public sealed class EcsService
             return [];
         }
 
-        var descResponse = await ecs.DescribeClustersAsync(
-            new DescribeClustersRequest { Clusters = arns },
-            cancellationToken);
-        return descResponse.Clusters
-            .Select(c => new EcsClusterInfo(
+        var results = new List<EcsClusterInfo>();
+        foreach (var batch in arns.Chunk(100))
+        {
+            var descResponse = await ecs.DescribeClustersAsync(
+                new DescribeClustersRequest { Clusters = batch.ToList() },
+                cancellationToken);
+            results.AddRange((descResponse.Clusters ?? []).Select(c => new EcsClusterInfo(
                 c.ClusterArn,
                 c.ClusterName,
                 c.Status,
                 c.ActiveServicesCount.GetValueOrDefault(),
-                c.RunningTasksCount.GetValueOrDefault()))
-            .ToList();
+                c.RunningTasksCount.GetValueOrDefault())));
+        }
+
+        return results;
     }
 
     // Lists services in a cluster (paged)
@@ -76,61 +79,26 @@ public sealed class EcsService
             return [];
         }
 
-        var descResponse = await ecs.DescribeServicesAsync(
-            new DescribeServicesRequest
-            {
-                Cluster = clusterName,
-                Services = arns
-            },
-            cancellationToken);
-
-        return descResponse.Services
-            .Select(s => new EcsServiceInfo(
+        var results = new List<EcsServiceInfo>();
+        foreach (var batch in arns.Chunk(10))
+        {
+            var descResponse = await ecs.DescribeServicesAsync(
+                new DescribeServicesRequest
+                {
+                    Cluster = clusterName,
+                    Services = batch.ToList()
+                },
+                cancellationToken);
+            results.AddRange((descResponse.Services ?? []).Select(s => new EcsServiceInfo(
                 s.ServiceName,
                 s.Status,
                 s.DesiredCount.GetValueOrDefault(),
                 s.RunningCount.GetValueOrDefault(),
                 s.PendingCount.GetValueOrDefault(),
-                s.TaskDefinition))
-            .ToList();
-    }
-
-    // Runs an ECS task; FARGATE requires subnetId and securityGroupId
-    public async ValueTask<string> RunTaskAsync(string clusterName, string taskDefinition, string launchType, string? subnetId, string? securityGroupId, bool assignPublicIp, CancellationToken cancellationToken = default)
-    {
-        using var ecs = factory.CreateEcsClient();
-        var request = new RunTaskRequest
-        {
-            Cluster = clusterName,
-            TaskDefinition = taskDefinition,
-            LaunchType = launchType,
-            Count = 1
-        };
-
-        if (String.Equals(launchType, "FARGATE", StringComparison.OrdinalIgnoreCase))
-        {
-            request.NetworkConfiguration = new NetworkConfiguration
-            {
-                AwsvpcConfiguration = new AwsVpcConfiguration
-                {
-                    Subnets = subnetId is not null ? [subnetId] : [],
-                    SecurityGroups = securityGroupId is not null ? [securityGroupId] : [],
-                    AssignPublicIp = assignPublicIp ? AssignPublicIp.ENABLED : AssignPublicIp.DISABLED
-                }
-            };
+                s.TaskDefinition)));
         }
 
-        var response = await ecs.RunTaskAsync(
-            request,
-            cancellationToken);
-
-        if (response.Failures.Count > 0)
-        {
-            var failure = response.Failures[0];
-            throw new InvalidOperationException($"ECS RunTask failed: {failure.Reason} ({failure.Arn})");
-        }
-
-        return response.Tasks[0].TaskArn;
+        return results;
     }
 
     // Changes the desired task count of a service
@@ -171,14 +139,21 @@ public sealed class EcsService
             return [];
         }
 
-        var descResponse = await ecs.DescribeTasksAsync(new DescribeTasksRequest { Cluster = clusterName, Tasks = arns }, cancellationToken);
-        return (descResponse.Tasks ?? []).Select(t => new EcsTaskInfo(
-            t.TaskArn,
-            t.TaskArn.Split('/').Last(),
-            t.DesiredStatus ?? string.Empty,
-            t.LastStatus ?? string.Empty,
-            t.StartedBy ?? string.Empty,
-            t.StartedAt == DateTime.MinValue ? null : t.StartedAt)).ToList();
+        var results = new List<EcsTaskInfo>();
+        foreach (var batch in arns.Chunk(100))
+        {
+            var descResponse = await ecs.DescribeTasksAsync(
+                new DescribeTasksRequest { Cluster = clusterName, Tasks = batch.ToList() }, cancellationToken);
+            results.AddRange((descResponse.Tasks ?? []).Select(t => new EcsTaskInfo(
+                t.TaskArn,
+                t.TaskArn.Split('/').Last(),
+                t.DesiredStatus ?? string.Empty,
+                t.LastStatus ?? string.Empty,
+                t.StartedBy ?? string.Empty,
+                t.StartedAt == DateTime.MinValue ? null : t.StartedAt)));
+        }
+
+        return results;
     }
 
     // Forces a new deployment of a service to pick up image updates

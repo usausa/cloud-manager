@@ -45,6 +45,7 @@ public sealed class Route53Service
         var results = new List<RecordSetInfo>();
         string? startRecordName = null;
         string? startRecordType = null;
+        string? startRecordIdentifier = null;
         bool isTruncated;
         do
         {
@@ -53,6 +54,7 @@ public sealed class Route53Service
             {
                 request.StartRecordName = startRecordName;
                 request.StartRecordType = startRecordType;
+                request.StartRecordIdentifier = startRecordIdentifier;
             }
             var response = await client.ListResourceRecordSetsAsync(request, cancellationToken);
             foreach (var r in response.ResourceRecordSets ?? [])
@@ -71,6 +73,7 @@ public sealed class Route53Service
             isTruncated = response.IsTruncated.GetValueOrDefault();
             startRecordName = response.NextRecordName;
             startRecordType = response.NextRecordType?.Value;
+            startRecordIdentifier = response.NextRecordIdentifier;
         }
         while (isTruncated);
         return results;

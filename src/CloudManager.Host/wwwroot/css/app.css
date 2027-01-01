@@ -115,6 +115,7 @@ th.mud-table-cell {
 /* Error banner */
 .error-banner {
     border-left: 4px solid var(--mud-palette-error);
+    white-space: pre-line;
 }
 
 /* Progress overlay */

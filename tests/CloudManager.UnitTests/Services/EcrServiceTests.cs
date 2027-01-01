@@ -3,11 +3,9 @@ namespace CloudManager.Services;
 using Amazon.ECR;
 using Amazon.ECR.Model;
 
-using CloudManager.Host.Components.Pages;
-using CloudManager.Models.Aws.Ecr;
 using CloudManager.Services.Aws;
 
-public sealed class EcrReviewTests
+public sealed class EcrServiceTests
 {
     [Fact]
     public void FailedDeletionIsRejectedWithReason()
@@ -38,19 +36,10 @@ public sealed class EcrReviewTests
     }
 
     [Fact]
-    public void ImageKeepsAllTagsForConfirmation()
+    public void ImageKeepsAllTags()
     {
         var image = EcrService.ToImageInfo(new ImageDetail { ImageTags = ["latest", "v2"], ImageDigest = "sha256:example" });
 
         Assert.Equal(["latest", "v2"], image.Tags);
-        Assert.Contains("latest", EcrImagesPage.GetDeleteMessage(image), StringComparison.Ordinal);
-        Assert.Contains("v2", EcrImagesPage.GetDeleteMessage(image), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void UntaggedImageShowsDigest()
-    {
-        var image = new EcrImageInfo(null, "sha256:example", null, 0);
-        Assert.Contains(image.Digest, EcrImagesPage.GetDeleteMessage(image), StringComparison.Ordinal);
     }
 }

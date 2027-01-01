@@ -49,7 +49,7 @@ public sealed class SsmParameterEditTests : MudBlazorTestBase
                 [nameof(SsmParameterEditDialog.InitialType)] = type
             }).ConfigureAwait(true);
         }).ConfigureAwait(true);
-        provider.WaitForAssertion(() => Assert.Contains("保存", provider.Markup, StringComparison.Ordinal));
+        await provider.WaitForAssertionAsync(() => Assert.Contains("保存", provider.Markup, StringComparison.Ordinal)).ConfigureAwait(true);
         if (overwrite is not null)
         {
             await provider.Find("input[type=checkbox]").ChangeAsync(new ChangeEventArgs { Value = overwrite.Value }).ConfigureAwait(true);
